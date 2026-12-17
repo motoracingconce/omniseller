@@ -1,28 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { runTikTokSearchAndWait, type TikTokVideo } from '@/lib/tiktok'
 import { supabase } from '@/lib/supabase'
-import { supabaseAdmin } from '@/lib/supabase-admin'
-import { createClient } from '@supabase/supabase-js'
+import { requireSearchQuota, countSearch } from '@/lib/search-quota'
 
 const CACHE_TTL_HOURS = 12
-const supabaseConfigured = !!(
-  process.env.NEXT_PUBLIC_SUPABASE_URL &&
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-)
-const adminConfigured = !!(
-  process.env.NEXT_PUBLIC_SUPABASE_URL &&
-  process.env.SUPABASE_SERVICE_ROLE_KEY
-)
-
-async function getUserFromToken(token: string) {
-  if (!adminConfigured) return null
-  const client = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  )
-  const { data } = await client.auth.getUser(token)
-  return data.user ?? null
-}
 
 async function getCachedTikTok(query: string): Promise<TikTokVideo[] | null> {
   const { data, error } = await supabase
@@ -64,66 +45,31 @@ export async function POST(req: NextRequest) {
 
     const q = query.trim()
 
-    const authHeader = req.headers.get('authorization')
-    const token = authHeader?.replace('Bearer ', '')
-    let userId: string | null = null
-    let searchesUsed = 0
-    let searchesLimit = 3
+    const quota = await requireSearchQuota(req)
+    if (quota instanceof NextResponse) return quota
 
-    if (token && adminConfigured) {
-      const user = await getUserFromToken(token)
-      if (user) {
-        userId = user.id
-        const { data: userData } = await supabaseAdmin
-          .from('users')
-          .select('searches_used, searches_limit')
-          .eq('id', userId)
-          .single()
-
-        if (userData) {
-          searchesUsed = userData.searches_used ?? 0
-          searchesLimit = userData.searches_limit ?? 3
-          if (searchesUsed >= searchesLimit) {
-            return NextResponse.json({
-              error: 'límite_alcanzado',
-              searches_used: searchesUsed,
-              searches_limit: searchesLimit,
-            }, { status: 403 })
-          }
-        }
+    try {
+      const cached = await getCachedTikTok(q)
+      if (cached) {
+        return NextResponse.json({
+          items: cached,
+          total: cached.length,
+          query: q,
+          platform: 'tiktok',
+          fromCache: true,
+          searches_used: quota.searchesUsed,
+          searches_limit: quota.searchesLimit,
+        })
       }
-    }
-
-    if (supabaseConfigured) {
-      try {
-        const cached = await getCachedTikTok(q)
-        if (cached) {
-          return NextResponse.json({
-            items: cached,
-            total: cached.length,
-            query: q,
-            platform: 'tiktok',
-            fromCache: true,
-            searches_used: searchesUsed,
-            searches_limit: searchesLimit,
-          })
-        }
-      } catch { /* fallthrough */ }
-    }
+    } catch { /* fallthrough */ }
 
     const items = await runTikTokSearchAndWait({ query: q, maxItems })
 
-    if (supabaseConfigured && items.length > 0) {
+    if (items.length > 0) {
       setCachedTikTok(q, items).catch(() => {})
     }
 
-    if (userId && adminConfigured) {
-      void supabaseAdmin
-        .from('users')
-        .update({ searches_used: searchesUsed + 1 })
-        .eq('id', userId)
-        .then(() => {}, () => {})
-    }
+    countSearch(quota)
 
     return NextResponse.json({
       items,
@@ -131,8 +77,8 @@ export async function POST(req: NextRequest) {
       query: q,
       platform: 'tiktok',
       fromCache: false,
-      searches_used: searchesUsed + 1,
-      searches_limit: searchesLimit,
+      searches_used: quota.searchesUsed + 1,
+      searches_limit: quota.searchesLimit,
     })
   } catch (err) {
     console.error('TikTok search error:', err)

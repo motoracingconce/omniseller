@@ -47,7 +47,7 @@ export default function SearchForm({ onResults = () => {}, onLoading = () => {},
             type="text"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Ej: envases desechables, cajas repostería..."
+            placeholder="Ej: mini proyector, masajeador de cuello..."
             className="w-full pl-10 pr-4 py-3 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 focus:border-transparent"
             disabled={loading}
           />

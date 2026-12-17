@@ -6,14 +6,14 @@
  * los resultados en Supabase por {query + country + date}.
  *
  * Flujo:
- * 1. Usuario busca "envases desechables" en Chile
+ * 1. Usuario busca "mini proyector" en Chile
  * 2. Buscamos en caché (Supabase): ¿hay datos de hoy para esa query+país?
  *    - SÍ → devolvemos los datos cacheados (0 créditos Apify)
  *    - NO → llamamos Apify, guardamos en caché, devolvemos resultados
  *
  * Esto reduce el consumo de Apify en ~90% porque:
  * - Las búsquedas más populares ya estarán cacheadas
- * - Muchos usuarios buscan lo mismo (envases, cajas, etc.)
+ * - Muchos usuarios buscan lo mismo (productos virales del momento)
  * - El scraper programado corre 1-2x/día para las categorías top
  */
 

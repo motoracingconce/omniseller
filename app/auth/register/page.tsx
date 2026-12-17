@@ -1,11 +1,14 @@
 'use client'
 import { useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { CheckCircle, Mail } from 'lucide-react'
 import { PLANS } from '@/lib/plans'
 import { supabase } from '@/lib/supabase'
+import { authErrorMessage } from '@/lib/auth-errors'
 
 export default function RegisterPage() {
+  const router = useRouter()
   const [selectedPlan, setSelectedPlan] = useState('free')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -18,20 +21,28 @@ export default function RegisterPage() {
     e.preventDefault()
     setLoading(true)
     setError('')
-    const { error: authError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback`,
-      },
-    })
-    if (authError) {
-      setError(authError.message)
+    try {
+      const { data, error: authError } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+        },
+      })
+      if (authError) {
+        setError(authErrorMessage(authError.message))
+        return
+      }
+      if (data.session) {
+        router.push('/dashboard')
+        return
+      }
+      setSuccess(true)
+    } catch (err) {
+      setError(authErrorMessage(err instanceof Error ? err.message : 'Error al crear la cuenta'))
+    } finally {
       setLoading(false)
-      return
     }
-    setSuccess(true)
-    setLoading(false)
   }
 
   return (
@@ -45,8 +56,8 @@ export default function RegisterPage() {
       </header>
 
       <main className="flex-1 max-w-5xl mx-auto w-full px-4 py-10">
-        <h1 className="text-2xl font-extrabold text-slate-900 text-center mb-2">Elige tu plan</h1>
-        <p className="text-slate-500 text-center text-sm mb-8">Empieza gratis o elige el plan que más te acomoda</p>
+        <h1 className="text-2xl font-extrabold text-slate-900 text-center mb-2">Crea tu cuenta y prueba gratis</h1>
+        <p className="text-slate-500 text-center text-sm mb-8">Regístrate con tu email para descubrir los productos que más se venden en MercadoLibre y TikTok</p>
 
         {/* Plan selector */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
@@ -109,6 +120,7 @@ export default function RegisterPage() {
               <input
                 type="password"
                 required
+                minLength={8}
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 placeholder="Mínimo 8 caracteres"

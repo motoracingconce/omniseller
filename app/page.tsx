@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import { PLANS } from '@/lib/plans'
+import TikTokIcon from '@/components/TikTokIcon'
 import {
   BarChart3,
   TrendingUp,
@@ -15,11 +16,11 @@ import {
 } from 'lucide-react'
 
 const FEATURES = [
-  { icon: BarChart3, title: 'Precios en tiempo real', desc: 'Ve cuánto cobran tus competidores, el precio mínimo, máximo y promedio por categoría.' },
-  { icon: TrendingUp, title: 'Productos más vendidos', desc: 'Detecta qué productos tienen más reviews y por tanto más ventas, por marketplace y país.' },
+  { icon: TrendingUp, title: 'Productos virales', desc: 'Detecta qué productos están explotando en TikTok antes de que se saturen en tu país.' },
+  { icon: BarChart3, title: 'Precios en tiempo real', desc: 'Ve cuánto cobra la competencia en MercadoLibre: precio mínimo, máximo y promedio.' },
   { icon: Globe, title: '18 países LATAM', desc: 'Busca en Chile, México, Brasil, Argentina, Colombia, Perú y más desde un solo lugar.' },
   { icon: Download, title: 'Exporta tus datos', desc: 'Descarga los resultados en CSV para analizar en Excel o conectar a tus reportes.' },
-  { icon: Bell, title: 'Alertas de oportunidades', desc: 'Detecta nichos con alta demanda y pocos vendedores locales. Entra antes que la competencia.' },
+  { icon: Bell, title: 'Ideal para dropshipping', desc: 'Encuentra productos con alta demanda y pocos vendedores locales. Entra antes que la competencia.' },
   { icon: Zap, title: 'Datos actualizados diariamente', desc: 'Nuestro sistema scrapea los marketplaces 1-2 veces al día para que siempre tengas datos frescos.' },
 ]
 
@@ -41,22 +42,22 @@ export default function Home() {
       <Navbar />
 
       {/* Hero */}
-      <section className="pt-24 pb-16 px-4 sm:px-6 lg:px-8">
+      <section className="pt-36 sm:pt-32 pb-16 px-4 sm:px-6 lg:px-8">
         <div className="max-w-5xl mx-auto text-center">
-          <div className="inline-flex items-center gap-2 bg-brand-50 border border-brand-200 rounded-full px-4 py-1.5 text-brand-700 text-sm font-medium mb-6">
-            <Zap className="w-4 h-4" />
-            Datos de mercado actualizados diariamente
+          <div className="inline-flex items-center gap-2 bg-black rounded-full px-4 py-1.5 text-white text-sm font-medium mb-6">
+            <TikTokIcon className="w-4 h-4" />
+            Conoce lo que más se vende en TikTok
           </div>
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 leading-tight mb-6">
-            Sabe exactamente qué vender<br />
+            Encuentra los productos virales<br />
             <span className="gradient-text">antes que tu competencia</span>
           </h1>
           <p className="text-xl text-slate-600 mb-8 max-w-2xl mx-auto">
-            OmniSeller analiza miles de productos en los marketplaces de Chile, México y Brasil.
-            Encuentra oportunidades reales, valida precios y vende con datos, no con suposiciones.
+            OmniSeller rastrea lo que está explotando en TikTok y lo que más se vende en MercadoLibre.
+            Elige tu próximo producto ganador para dropshipping, valida precios y vende con datos, no con suposiciones.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/dashboard" className="inline-flex items-center justify-center gap-2 bg-brand-600 text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-brand-700 transition-colors shadow-lg shadow-brand-200">
+            <Link href="/auth/register" className="inline-flex items-center justify-center gap-2 bg-brand-600 text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-brand-700 transition-colors shadow-lg shadow-brand-200">
               Probar gratis 7 días
               <ArrowRight className="w-5 h-5" />
             </Link>
@@ -82,7 +83,7 @@ export default function Home() {
               <div className="grid grid-cols-3 gap-4 mb-6">
                 <div className="bg-slate-700 rounded-lg p-4 text-center">
                   <p className="text-slate-400 text-xs mb-1">Precio promedio</p>
-                  <p className="text-white font-bold text-xl">$8.450</p>
+                  <p className="text-white font-bold text-xl">$22.450</p>
                   <p className="text-green-400 text-xs mt-1">↑ 12% vs hace 30 días</p>
                 </div>
                 <div className="bg-slate-700 rounded-lg p-4 text-center">
@@ -101,9 +102,9 @@ export default function Home() {
                   <span>#</span><span className="col-span-2">Producto</span><span>Precio</span><span>Reviews</span>
                 </div>
                 {[
-                  { pos: 1, name: 'Caja de cartón 30x20x15 pack 10', price: '$5.990', reviews: '1.243' },
-                  { pos: 2, name: 'Envase con tapa hermética 500ml', price: '$3.200', reviews: '987' },
-                  { pos: 3, name: 'Bolsa kraft biodegradable x50', price: '$4.850', reviews: '756' },
+                  { pos: 1, name: 'Mini proyector portátil HD', price: '$34.990', reviews: '1.243' },
+                  { pos: 2, name: 'Masajeador eléctrico de cuello', price: '$19.990', reviews: '987' },
+                  { pos: 3, name: 'Lámpara de luna 3D con control', price: '$12.990', reviews: '756' },
                 ].map(item => (
                   <div key={item.pos} className="grid grid-cols-5 text-white text-sm px-4 py-2 border-b border-slate-600/50">
                     <span className="text-slate-400">{item.pos}</span>
@@ -118,8 +119,61 @@ export default function Home() {
         </div>
       </section>
 
+      {/* TikTok - LIVE */}
+      <section id="tiktok" className="scroll-mt-28 py-16 px-4 sm:px-6 lg:px-8 bg-gradient-to-r from-[#010101] via-[#1a1a2e] to-[#16213e]">
+        <div className="max-w-5xl mx-auto">
+          <div className="flex flex-col lg:flex-row items-center gap-10">
+            <div className="lg:w-1/2">
+              <div className="inline-flex items-center gap-2 bg-[#69C9D0]/20 border border-[#69C9D0]/40 rounded-full px-4 py-1.5 text-[#69C9D0] text-sm font-medium mb-5">
+                <Zap className="w-4 h-4" />
+                Nuevo — Ya disponible en OmniSeller
+              </div>
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-white mb-5 leading-tight">
+                Conoce lo que más se vende
+                <span className="block text-[#69C9D0]">en TikTok</span>
+              </h2>
+              <p className="text-slate-300 text-lg mb-6">
+                Busca cualquier producto o categoría y ve qué videos están explotando en TikTok.
+                Descubre los productos virales del momento, qué creadores los están moviendo y cuántas vistas tienen.
+                Perfecto para elegir tu próximo producto de dropshipping.
+              </p>
+              <ul className="space-y-3 mb-8">
+                {[
+                  'Videos más virales por búsqueda en tiempo real',
+                  'Métricas: vistas, likes, comentarios, shares',
+                  'Perfil de cada creador y sus seguidores',
+                  'Exporta a CSV para tu análisis de contenido',
+                ].map(item => (
+                  <li key={item} className="flex items-center gap-3 text-slate-200">
+                    <CheckCircle className="w-5 h-5 text-[#69C9D0] flex-shrink-0" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+              <Link href="/auth/register" className="inline-flex items-center gap-2 bg-[#69C9D0] text-[#010101] px-6 py-3 rounded-xl font-bold hover:bg-[#5ab8bf] transition-colors">
+                Ver lo viral en TikTok gratis
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+            <div className="lg:w-1/2 flex justify-center">
+              <div className="relative">
+                <div className="w-64 h-64 rounded-full bg-gradient-to-br from-[#69C9D0]/20 to-[#EE1D52]/20 flex items-center justify-center">
+                  <TikTokIcon className="w-32 h-32 text-white" />
+                </div>
+                <div className="absolute -top-4 -right-4 bg-[#69C9D0] text-[#010101] text-xs font-bold px-3 py-1.5 rounded-full">
+                  ✓ Live ahora
+                </div>
+                <div className="absolute -bottom-2 -left-2 bg-white/10 backdrop-blur text-white text-xs px-3 py-1.5 rounded-full border border-white/20">
+                  Videos · Creadores · Hashtags
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Mercados foco */}
-      <section id="plataformas" className="py-16 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-white to-slate-50">
+      <section id="plataformas" className="scroll-mt-28 py-16 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-white to-slate-50">
         <div className="max-w-5xl mx-auto">
           <div className="text-center mb-12">
             <h2 className="text-3xl font-extrabold text-slate-900 mb-4">
@@ -149,60 +203,8 @@ export default function Home() {
         </div>
       </section>
 
-      {/* TikTok - LIVE */}
-      <section className="py-16 px-4 sm:px-6 lg:px-8 bg-gradient-to-r from-[#010101] via-[#1a1a2e] to-[#16213e]">
-        <div className="max-w-5xl mx-auto">
-          <div className="flex flex-col lg:flex-row items-center gap-10">
-            <div className="lg:w-1/2">
-              <div className="inline-flex items-center gap-2 bg-[#69C9D0]/20 border border-[#69C9D0]/40 rounded-full px-4 py-1.5 text-[#69C9D0] text-sm font-medium mb-5">
-                <Zap className="w-4 h-4" />
-                Nuevo — Ya disponible en OmniSeller
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-white mb-5 leading-tight">
-                TikTok Intelligence
-                <span className="block text-[#69C9D0]">videos virales de tu nicho</span>
-              </h2>
-              <p className="text-slate-300 text-lg mb-6">
-                Busca cualquier producto o categoría y ve qué videos están explotando en TikTok.
-                Descubre qué creadores dominan tu nicho, cuántas vistas tienen y qué hashtags usan.
-              </p>
-              <ul className="space-y-3 mb-8">
-                {[
-                  'Videos más virales por búsqueda en tiempo real',
-                  'Métricas: vistas, likes, comentarios, shares',
-                  'Perfil de cada creador y sus seguidores',
-                  'Exporta a CSV para tu análisis de contenido',
-                ].map(item => (
-                  <li key={item} className="flex items-center gap-3 text-slate-200">
-                    <CheckCircle className="w-5 h-5 text-[#69C9D0] flex-shrink-0" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-              <Link href="/dashboard" className="inline-flex items-center gap-2 bg-[#69C9D0] text-[#010101] px-6 py-3 rounded-xl font-bold hover:bg-[#5ab8bf] transition-colors">
-                Probar TikTok Intelligence gratis
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-            <div className="lg:w-1/2 flex justify-center">
-              <div className="relative">
-                <div className="w-64 h-64 rounded-full bg-gradient-to-br from-[#69C9D0]/20 to-[#EE1D52]/20 flex items-center justify-center">
-                  <div className="text-9xl">🎵</div>
-                </div>
-                <div className="absolute -top-4 -right-4 bg-[#69C9D0] text-[#010101] text-xs font-bold px-3 py-1.5 rounded-full">
-                  ✓ Live ahora
-                </div>
-                <div className="absolute -bottom-2 -left-2 bg-white/10 backdrop-blur text-white text-xs px-3 py-1.5 rounded-full border border-white/20">
-                  Videos · Creadores · Hashtags
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* Features */}
-      <section id="features" className="py-20 px-4 sm:px-6 lg:px-8 bg-white">
+      <section id="features" className="scroll-mt-28 py-20 px-4 sm:px-6 lg:px-8 bg-white">
         <div className="max-w-5xl mx-auto">
           <div className="text-center mb-14">
             <h2 className="text-3xl font-extrabold text-slate-900 mb-4">Todo lo que necesitas para vender con datos</h2>
@@ -223,7 +225,7 @@ export default function Home() {
       </section>
 
       {/* Pricing */}
-      <section id="pricing" className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-50">
+      <section id="pricing" className="scroll-mt-28 py-20 px-4 sm:px-6 lg:px-8 bg-slate-50">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-14">
             <h2 className="text-3xl font-extrabold text-slate-900 mb-4">Precios transparentes, sin sorpresas</h2>
@@ -316,7 +318,7 @@ export default function Home() {
           <p className="text-brand-100 text-lg mb-8">
             7 días gratis, sin tarjeta de crédito. Cancela cuando quieras.
           </p>
-          <Link href="/dashboard" className="inline-flex items-center gap-2 bg-white text-brand-600 px-8 py-4 rounded-xl font-bold text-lg hover:bg-brand-50 transition-colors">
+          <Link href="/auth/register" className="inline-flex items-center gap-2 bg-white text-brand-600 px-8 py-4 rounded-xl font-bold text-lg hover:bg-brand-50 transition-colors">
             Probar OmniSeller gratis
             <ArrowRight className="w-5 h-5" />
           </Link>

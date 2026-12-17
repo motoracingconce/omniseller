@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { authErrorMessage } from '@/lib/auth-errors'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -16,15 +17,18 @@ export default function LoginPage() {
     e.preventDefault()
     setLoading(true)
     setError('')
-    const { error: authError } = await supabase.auth.signInWithPassword({ email, password })
-    if (authError) {
-      setError(authError.message === 'Invalid login credentials'
-        ? 'Email o contraseña incorrectos'
-        : authError.message)
+    try {
+      const { error: authError } = await supabase.auth.signInWithPassword({ email, password })
+      if (authError) {
+        setError(authErrorMessage(authError.message))
+        setLoading(false)
+        return
+      }
+      router.push('/dashboard')
+    } catch (err) {
+      setError(authErrorMessage(err instanceof Error ? err.message : 'Error al iniciar sesión'))
       setLoading(false)
-      return
     }
-    router.push('/dashboard')
   }
 
   return (

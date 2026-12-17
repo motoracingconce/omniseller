@@ -8,28 +8,25 @@ import type { MLProduct } from '@/lib/apify'
 import type { TikTokVideo } from '@/lib/tiktok'
 import ResultsTable from '@/components/ResultsTable'
 import TikTokResults from '@/components/TikTokResults'
+import AffiliateBanner from '@/components/AffiliateBanner'
+import TikTokIcon from '@/components/TikTokIcon'
 import { supabase } from '@/lib/supabase'
 
 type Platform = 'mercadolibre' | 'tiktok'
 
-const GUEST_KEY = 'os_guest_searches'
-const GUEST_LIMIT = 1
-
-const QUICK_SEARCHES: { label: string; emoji: string; country: string; platform: Platform }[] = [
-  { label: 'Envases desechables', emoji: '📦', country: 'CL', platform: 'mercadolibre' },
-  { label: 'Cajas repostería', emoji: '🎂', country: 'CL', platform: 'mercadolibre' },
-  { label: 'Vasos de papel', emoji: '☕', country: 'CL', platform: 'mercadolibre' },
-  { label: 'Bolsas kraft', emoji: '🛍️', country: 'CL', platform: 'mercadolibre' },
-  { label: 'Packaging viral', emoji: '🔥', country: 'CL', platform: 'tiktok' },
-  { label: 'Repostería tendencia', emoji: '🧁', country: 'CL', platform: 'tiktok' },
-  { label: 'Envases aesthetic', emoji: '✨', country: 'CL', platform: 'tiktok' },
-  { label: 'Ideas delivery', emoji: '🚀', country: 'CL', platform: 'tiktok' },
+const VIRAL_CATEGORIES: { label: string; emoji: string; query: string }[] = [
+  { label: 'Belleza y skincare', emoji: '💄', query: 'skincare coreano' },
+  { label: 'Gadgets de cocina', emoji: '🍳', query: 'gadgets de cocina' },
+  { label: 'Mascotas', emoji: '🐶', query: 'accesorios para mascotas' },
+  { label: 'Fitness en casa', emoji: '💪', query: 'fitness en casa' },
+  { label: 'Tecnología y celular', emoji: '📱', query: 'accesorios para celular' },
+  { label: 'Hogar y organización', emoji: '🏠', query: 'organizadores para el hogar' },
 ]
 
 export default function DashboardPage() {
   const router = useRouter()
   const [userEmail, setUserEmail] = useState<string | null>(null)
-  const [platform, setPlatform] = useState<Platform>('mercadolibre')
+  const [platform, setPlatform] = useState<Platform>('tiktok')
   const [query, setQuery] = useState('')
   const [country, setCountry] = useState('CL')
   const [maxItems, setMaxItems] = useState(50)
@@ -44,13 +41,15 @@ export default function DashboardPage() {
   const [searchesLimit, setSearchesLimit] = useState(3)
   const [accessToken, setAccessToken] = useState<string | null>(null)
   const [trialDaysLeft, setTrialDaysLeft] = useState<number>(7)
-  const [guestSearches, setGuestSearches] = useState(0)
+  const [authChecked, setAuthChecked] = useState(false)
 
   useEffect(() => {
-    const stored = parseInt(localStorage.getItem(GUEST_KEY) ?? '0', 10)
-    setGuestSearches(stored)
-
     supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) {
+        router.replace('/auth/register')
+        return
+      }
+      setAuthChecked(true)
       setUserEmail(data.session?.user?.email ?? null)
       setAccessToken(data.session?.access_token ?? null)
       if (data.session?.user?.created_at) {
@@ -71,7 +70,7 @@ export default function DashboardPage() {
       }
     })
     return () => subscription.unsubscribe()
-  }, [])
+  }, [router])
 
   async function handleSignOut() {
     await supabase.auth.signOut()
@@ -90,20 +89,15 @@ export default function DashboardPage() {
     setLastQuery(q.trim())
     setLastCountry(c)
 
-    // Límite para invitados sin cuenta
     if (!accessToken) {
-      const guestCount = parseInt(localStorage.getItem(GUEST_KEY) ?? '0', 10)
-      if (guestCount >= GUEST_LIMIT) {
-        setError('__limite__')
-        setSearchesUsed(guestCount)
-        setSearchesLimit(GUEST_LIMIT)
-        setLoading(false)
-        return
-      }
+      router.replace('/auth/register')
+      return
     }
 
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    }
 
     try {
       if (p === 'mercadolibre') {
@@ -113,6 +107,7 @@ export default function DashboardPage() {
           body: JSON.stringify({ query: q.trim(), country: c, maxItems }),
         })
         const data = await res.json()
+        if (res.status === 401) { router.replace('/auth/register'); return }
         if (res.status === 403 && data.error === 'límite_alcanzado') {
           setSearchesUsed(data.searches_used)
           setSearchesLimit(data.searches_limit)
@@ -122,16 +117,8 @@ export default function DashboardPage() {
         setMlResults(data.items)
         setTtResults(null)
         setFromCache(data.fromCache ?? false)
-        if (data.searches_used !== undefined) {
-          setSearchesUsed(data.searches_used)
-          setSearchesLimit(data.searches_limit)
-        } else if (!accessToken) {
-          const next = parseInt(localStorage.getItem(GUEST_KEY) ?? '0', 10) + 1
-          localStorage.setItem(GUEST_KEY, String(next))
-          setGuestSearches(next)
-          setSearchesUsed(next)
-          setSearchesLimit(GUEST_LIMIT)
-        }
+        setSearchesUsed(data.searches_used)
+        setSearchesLimit(data.searches_limit)
       } else {
         const res = await fetch('/api/search/tiktok', {
           method: 'POST',
@@ -139,6 +126,7 @@ export default function DashboardPage() {
           body: JSON.stringify({ query: q.trim(), maxItems: 30 }),
         })
         const data = await res.json()
+        if (res.status === 401) { router.replace('/auth/register'); return }
         if (res.status === 403 && data.error === 'límite_alcanzado') {
           setSearchesUsed(data.searches_used)
           setSearchesLimit(data.searches_limit)
@@ -148,16 +136,8 @@ export default function DashboardPage() {
         setTtResults(data.items)
         setMlResults(null)
         setFromCache(data.fromCache ?? false)
-        if (data.searches_used !== undefined) {
-          setSearchesUsed(data.searches_used)
-          setSearchesLimit(data.searches_limit)
-        } else if (!accessToken) {
-          const next = parseInt(localStorage.getItem(GUEST_KEY) ?? '0', 10) + 1
-          localStorage.setItem(GUEST_KEY, String(next))
-          setGuestSearches(next)
-          setSearchesUsed(next)
-          setSearchesLimit(GUEST_LIMIT)
-        }
+        setSearchesUsed(data.searches_used)
+        setSearchesLimit(data.searches_limit)
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Error al buscar'
@@ -173,6 +153,14 @@ export default function DashboardPage() {
   }
 
   const hasResults = mlResults !== null || ttResults !== null
+
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <Loader2 className="w-6 h-6 animate-spin text-brand-600" />
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -209,16 +197,28 @@ export default function DashboardPage() {
         </div>
       </header>
 
+      <AffiliateBanner />
+
       <main className="max-w-6xl mx-auto px-4 py-8">
         <div className="mb-8">
-          <h1 className="text-2xl font-extrabold text-slate-900 mb-1">Buscador de mercado</h1>
-          <p className="text-slate-500 text-sm">Busca cualquier producto y ve precios, competidores y tendencias reales.</p>
+          <h1 className="text-2xl font-extrabold text-slate-900 mb-1">Encuentra el próximo producto viral</h1>
+          <p className="text-slate-500 text-sm">Conoce lo que más se vende en TikTok y MercadoLibre: precios, competencia y videos que están explotando.</p>
         </div>
 
         {/* Search card */}
         <div className="bg-white rounded-2xl border border-slate-200 p-6 mb-8 shadow-sm">
           {/* Platform toggle */}
           <div className="flex gap-2 mb-5">
+            <button
+              onClick={() => setPlatform('tiktok')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border transition-all ${
+                platform === 'tiktok'
+                  ? 'bg-black text-white border-black shadow-sm'
+                  : 'bg-white text-slate-500 border-slate-200 hover:border-slate-400'
+              }`}
+            >
+              <TikTokIcon className="w-4 h-4" /> TikTok
+            </button>
             <button
               onClick={() => setPlatform('mercadolibre')}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border transition-all ${
@@ -228,16 +228,6 @@ export default function DashboardPage() {
               }`}
             >
               🛒 MercadoLibre
-            </button>
-            <button
-              onClick={() => setPlatform('tiktok')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border transition-all ${
-                platform === 'tiktok'
-                  ? 'bg-pink-500 text-white border-pink-500 shadow-sm'
-                  : 'bg-white text-slate-500 border-slate-200 hover:border-pink-300'
-              }`}
-            >
-              🎵 TikTok
             </button>
           </div>
 
@@ -251,11 +241,11 @@ export default function DashboardPage() {
                   value={query}
                   onChange={e => setQuery(e.target.value)}
                   placeholder={platform === 'mercadolibre'
-                    ? 'Ej: envases desechables, cajas repostería...'
-                    : 'Ej: packaging aesthetic, repostería viral...'}
+                    ? 'Ej: mini proyector, masajeador de cuello, faja moldeadora...'
+                    : 'Ej: tiktok made me buy it, gadgets virales, skincare...'}
                   className={`w-full pl-10 pr-4 py-3 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:border-transparent transition-all ${
                     platform === 'tiktok'
-                      ? 'border-slate-200 focus:ring-pink-400'
+                      ? 'border-slate-200 focus:ring-slate-800'
                       : 'border-slate-200 focus:ring-brand-400'
                   }`}
                   disabled={loading}
@@ -283,7 +273,7 @@ export default function DashboardPage() {
 
               <button type="submit" disabled={loading || !query.trim()}
                 className={`flex items-center justify-center gap-2 text-white px-6 py-3 rounded-xl font-semibold text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed min-w-[120px] ${
-                  platform === 'tiktok' ? 'bg-pink-500 hover:bg-pink-600' : 'bg-brand-600 hover:bg-brand-700'
+                  platform === 'tiktok' ? 'bg-black hover:bg-slate-800' : 'bg-brand-600 hover:bg-brand-700'
                 }`}>
                 {loading ? (
                   <><Loader2 className="w-4 h-4 animate-spin" /> Buscando...</>
@@ -335,24 +325,24 @@ export default function DashboardPage() {
         {!hasResults && (
           <>
             <div className="mb-8">
-              <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-4">Búsquedas rápidas</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {QUICK_SEARCHES.map(q => (
-                  <button key={q.label + q.platform}
+              <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-1">🔥 Lo más viral hoy</h2>
+              <p className="text-xs text-slate-400 mb-4">
+                Las categorías que más se mueven en TikTok y dropshipping. Toca una para buscar en {platform === 'tiktok' ? 'TikTok' : 'MercadoLibre'}.
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {VIRAL_CATEGORIES.map(cat => (
+                  <button key={cat.label}
                     onClick={() => {
-                      setQuery(q.label)
-                      setCountry(q.country)
-                      setPlatform(q.platform)
-                      handleSearch(null, q.label, q.platform, q.country)
+                      setQuery(cat.query)
+                      handleSearch(null, cat.query)
                     }}
                     className={`flex items-center gap-2 bg-white border rounded-xl px-4 py-3 text-sm font-medium text-slate-700 transition-all text-left group ${
-                      q.platform === 'tiktok'
-                        ? 'border-slate-200 hover:border-pink-300 hover:text-pink-600'
+                      platform === 'tiktok'
+                        ? 'border-slate-200 hover:border-slate-800 hover:text-black'
                         : 'border-slate-200 hover:border-brand-300 hover:text-brand-700'
                     }`}>
-                    <span className="text-lg">{q.emoji}</span>
-                    <span className="flex-1 text-xs">{q.label}</span>
-                    <span className="text-xs text-slate-300">{q.platform === 'tiktok' ? '🎵' : '🛒'}</span>
+                    <span className="text-lg">{cat.emoji}</span>
+                    <span className="flex-1 text-xs">{cat.label}</span>
                     <ChevronRight className="w-3.5 h-3.5 text-slate-300 flex-shrink-0" />
                   </button>
                 ))}
