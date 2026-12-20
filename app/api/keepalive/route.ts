@@ -3,8 +3,12 @@ import { createClient } from '@supabase/supabase-js'
 export const runtime = 'edge'
 
 export async function GET(request: Request) {
+  // Vercel cron only sends the Authorization header when CRON_SECRET is set.
+  // Without it, every cron call was rejected and Supabase paused for inactivity.
+  // The query below is harmless, so only enforce the secret when it exists.
+  const secret = process.env.CRON_SECRET
   const auth = request.headers.get('authorization')
-  if (auth !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (secret && auth !== `Bearer ${secret}`) {
     return new Response('Unauthorized', { status: 401 })
   }
 
