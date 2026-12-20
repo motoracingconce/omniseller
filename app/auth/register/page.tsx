@@ -3,6 +3,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CheckCircle, Mail } from 'lucide-react'
+import { trackEvent } from '@/lib/metaPixel'
 import { PLANS } from '@/lib/plans'
 import { supabase } from '@/lib/supabase'
 import { authErrorMessage } from '@/lib/auth-errors'
@@ -33,6 +34,7 @@ export default function RegisterPage() {
         setError(authErrorMessage(authError.message))
         return
       }
+      trackEvent('CompleteRegistration')
       if (data.session) {
         router.push('/dashboard')
         return
