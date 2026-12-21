@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { CheckCircle, Mail } from 'lucide-react'
 import { trackEvent } from '@/lib/metaPixel'
 import { PLANS } from '@/lib/plans'
+import PasswordInput from '@/components/PasswordInput'
 import { supabase } from '@/lib/supabase'
 import { authErrorMessage } from '@/lib/auth-errors'
 
@@ -119,15 +120,14 @@ export default function RegisterPage() {
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Contraseña</label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 minLength={9}
                 aria-describedby="password-hint"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 placeholder="Mínimo 9 caracteres"
-                className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400"
+                className="w-full border border-slate-300 rounded-lg pl-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400"
               />
               <p id="password-hint" className="mt-1.5 text-xs text-slate-500">
                 La contraseña debe tener al menos 9 caracteres (letras, números o símbolos).
