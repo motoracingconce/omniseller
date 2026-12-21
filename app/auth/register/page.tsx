@@ -122,12 +122,16 @@ export default function RegisterPage() {
               <input
                 type="password"
                 required
-                minLength={8}
+                minLength={9}
+                aria-describedby="password-hint"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                placeholder="Mínimo 8 caracteres"
+                placeholder="Mínimo 9 caracteres"
                 className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400"
               />
+              <p id="password-hint" className="mt-1.5 text-xs text-slate-500">
+                La contraseña debe tener al menos 9 caracteres (letras, números o símbolos).
+              </p>
             </div>
             {error && (
               <div className="text-sm text-red-600 bg-red-50 px-4 py-2 rounded-lg border border-red-100">

@@ -26,8 +26,8 @@ export default function ResetPasswordPage() {
       setError('Las contraseñas no coinciden')
       return
     }
-    if (password.length < 8) {
-      setError('La contraseña debe tener al menos 8 caracteres')
+    if (password.length < 9) {
+      setError('La contraseña debe tener al menos 9 caracteres')
       return
     }
 
@@ -86,7 +86,7 @@ export default function ResetPasswordPage() {
                   type="password"
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  placeholder="Mínimo 8 caracteres"
+                  placeholder="Mínimo 9 caracteres"
                   required
                   className="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-400"
                 />

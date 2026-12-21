@@ -7,7 +7,7 @@ export function authErrorMessage(message: string): string {
   }
   if (m.includes('invalid login credentials')) return 'Email o contraseña incorrectos'
   if (m.includes('already registered')) return 'Ese email ya tiene cuenta. Inicia sesión.'
-  if (m.includes('password should be')) return 'La contraseña debe tener al menos 8 caracteres'
+  if (m.includes('password should be')) return 'La contraseña debe tener al menos 9 caracteres'
   if (m.includes('email not confirmed')) return 'Confirma tu email antes de entrar (revisa tu bandeja y spam)'
   if (m.includes('rate limit')) return 'Demasiados intentos. Espera un minuto y vuelve a probar.'
   if (m.includes('invalid') && m.includes('email')) return 'Ese email no es válido'
