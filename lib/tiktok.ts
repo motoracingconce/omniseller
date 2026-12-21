@@ -1,3 +1,5 @@
+import { abortRun } from '@/lib/apify-run'
+
 const APIFY_TOKEN = process.env.APIFY_API_TOKEN!
 const TIKTOK_ACTOR_ID = 'clockworks~tiktok-scraper'
 const BASE_URL = 'https://api.apify.com/v2'
@@ -59,7 +61,7 @@ export async function startTikTokSearch(params: TikTokSearchParams): Promise<str
   return data.data.id as string
 }
 
-export async function getTikTokRunStatus(runId: string): Promise<'RUNNING' | 'SUCCEEDED' | 'FAILED'> {
+export async function getTikTokRunStatus(runId: string): Promise<string> {
   const res = await fetch(`${BASE_URL}/actor-runs/${runId}`, {
     headers: { Authorization: `Bearer ${APIFY_TOKEN}` },
   })
@@ -72,7 +74,7 @@ export async function getTikTokResults(runId: string): Promise<TikTokVideo[]> {
     headers: { Authorization: `Bearer ${APIFY_TOKEN}` },
   })
 
-  if (!res.ok) return []
+  if (!res.ok) throw new Error(`Apify no entregó los resultados (${res.status})`)
 
   const raw: Record<string, unknown>[] = await res.json()
 
@@ -118,8 +120,9 @@ export async function runTikTokSearchAndWait(
     await new Promise(r => setTimeout(r, 4000))
     const status = await getTikTokRunStatus(runId)
     if (status === 'SUCCEEDED') return getTikTokResults(runId)
-    if (status === 'FAILED') throw new Error('El scraper de TikTok falló')
+    if (status !== 'RUNNING' && status !== 'READY') throw new Error('El scraper de TikTok falló')
   }
 
+  await abortRun(runId)
   throw new Error('Timeout esperando resultados de TikTok')
 }

@@ -8,6 +8,8 @@ import { PLANS } from '@/lib/plans'
 import PasswordInput from '@/components/PasswordInput'
 import { supabase } from '@/lib/supabase'
 import { authErrorMessage } from '@/lib/auth-errors'
+import { useRedirectIfSignedIn } from '@/lib/useRedirectIfSignedIn'
+import ResendConfirmation from '@/components/ResendConfirmation'
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -18,6 +20,7 @@ export default function RegisterPage() {
 
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
+  useRedirectIfSignedIn()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -33,6 +36,11 @@ export default function RegisterPage() {
       })
       if (authError) {
         setError(authErrorMessage(authError.message))
+        return
+      }
+      // Supabase no da error si el correo ya tiene cuenta confirmada: devuelve identities vacío.
+      if (data.user?.identities?.length === 0) {
+        setError('Ese email ya tiene cuenta. Inicia sesión.')
         return
       }
       trackEvent('CompleteRegistration')
@@ -143,7 +151,8 @@ export default function RegisterPage() {
               <div className="text-center py-4">
                 <Mail className="w-10 h-10 text-brand-500 mx-auto mb-3" />
                 <p className="font-semibold text-slate-800 text-sm">¡Revisa tu email!</p>
-                <p className="text-slate-400 text-xs mt-1">Te enviamos un link de confirmación a <strong>{email}</strong></p>
+                <p className="text-slate-400 text-xs mt-1">Te enviamos un link de confirmación a <strong>{email}</strong>. Si no lo ves, revisa spam.</p>
+                <ResendConfirmation email={email} />
               </div>
             ) : (
               <button

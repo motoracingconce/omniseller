@@ -25,7 +25,7 @@ git push -u origin main
 1. Ir a https://vercel.com y conectar con GitHub
 2. Importar el repositorio `radar-de-mercado`
 3. En Environment Variables agregar:
-   - `APIFY_API_TOKEN` = apify_api_CH8sMbiwKgZHLXerYHrAA8uVC15F5F00GBwU
+   - `APIFY_API_TOKEN` = (pégala solo en Vercel, nunca en este archivo)
    - `APIFY_ACTOR_ID` = karamelo~mercadolibre-scraper-espanol-castellano
    - `NEXT_PUBLIC_SUPABASE_URL` = (del paso 1)
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = (del paso 1)

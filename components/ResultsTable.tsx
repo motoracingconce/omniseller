@@ -2,6 +2,7 @@
 import { useState, useMemo } from 'react'
 import { ExternalLink, Star, TrendingDown, ArrowUpDown, Download } from 'lucide-react'
 import type { MLProduct } from '@/lib/apify'
+import { csvCell, safeUrl } from '@/lib/safe-output'
 
 interface Props {
   items: MLProduct[]
@@ -67,7 +68,7 @@ export default function ResultsTable({ items, query, country }: Props) {
       i.position, i.title, i.price, i.originalPrice ?? '', i.discountPercent ?? '',
       i.rating ?? '', i.reviewCount ?? '', i.seller ?? '', i.freeShipping ? 'Sí' : 'No', i.url
     ])
-    const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+    const csv = [headers, ...rows].map(r => r.map(csvCell).join(',')).join('\n')
     const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -159,7 +160,7 @@ export default function ResultsTable({ items, query, country }: Props) {
                     )}
                   </td>
                   <td className="px-4 py-3 text-center">
-                    <a href={item.url} target="_blank" rel="noopener noreferrer"
+                    <a href={safeUrl(item.url)} target="_blank" rel="noopener noreferrer"
                       className="text-brand-400 hover:text-brand-600 transition-colors">
                       <ExternalLink className="w-4 h-4" />
                     </a>

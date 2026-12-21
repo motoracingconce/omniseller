@@ -1,11 +1,13 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import PasswordInput from '@/components/PasswordInput'
 import { supabase } from '@/lib/supabase'
 import { authErrorMessage } from '@/lib/auth-errors'
+import { useRedirectIfSignedIn } from '@/lib/useRedirectIfSignedIn'
+import ResendConfirmation from '@/components/ResendConfirmation'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -13,15 +15,25 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [needsConfirmation, setNeedsConfirmation] = useState(false)
+  useRedirectIfSignedIn()
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('aviso') === 'enlace') {
+      setError('Ese enlace ya se usó o venció. Si ya confirmaste tu correo, entra con tu contraseña.')
+    }
+  }, [])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
     setError('')
+    setNeedsConfirmation(false)
     try {
       const { error: authError } = await supabase.auth.signInWithPassword({ email, password })
       if (authError) {
         setError(authErrorMessage(authError.message))
+        setNeedsConfirmation(authError.message.toLowerCase().includes('email not confirmed'))
         setLoading(false)
         return
       }
@@ -75,6 +87,7 @@ export default function LoginPage() {
             {error && (
               <div className="text-sm text-red-600 bg-red-50 px-4 py-2 rounded-lg border border-red-100">
                 {error}
+                {needsConfirmation && <ResendConfirmation email={email} />}
               </div>
             )}
 

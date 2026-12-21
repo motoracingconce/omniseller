@@ -17,64 +17,64 @@
  * - El scraper programado corre 1-2x/día para las categorías top
  */
 
-import { supabase } from './supabase'
-import type { MLProduct } from './apify'
+import { supabaseAdmin } from './supabase-admin'
+
+type Platform = 'mercadolibre' | 'tiktok'
+
+export type SavedSearch<T> = { items: T[]; scraped_at: string }
 
 const CACHE_TTL_HOURS = 12 // datos frescos por 12 horas
 
-export interface CachedSearch {
-  id: string
-  query: string
-  country: string
-  platform: 'mercadolibre' | 'tiktok'
-  items: MLProduct[]
-  result_count: number
-  scraped_at: string
-  expires_at: string
-}
+const normalize = (query: string) => query.toLowerCase().trim()
 
-export async function getCachedSearch(
+/** Última copia guardada, aunque ya haya vencido como caché. La usa el historial. */
+export async function getSavedSearch<T>(
   query: string,
   country: string,
-  platform: 'mercadolibre' | 'tiktok' = 'mercadolibre'
-): Promise<MLProduct[] | null> {
-  const now = new Date().toISOString()
-
-  const { data, error } = await supabase
+  platform: Platform
+): Promise<SavedSearch<T> | null> {
+  const { data, error } = await supabaseAdmin
     .from('search_cache')
     .select('items, scraped_at')
-    .eq('query', query.toLowerCase().trim())
+    .eq('query', normalize(query))
     .eq('country', country)
     .eq('platform', platform)
-    .gt('expires_at', now)
     .order('scraped_at', { ascending: false })
     .limit(1)
-    .single()
+    .maybeSingle()
 
-  if (error || !data) return null
-  return data.items as MLProduct[]
+  if (error) throw new Error(`No se pudo leer la búsqueda guardada: ${error.message}`)
+  return data as SavedSearch<T> | null
 }
 
-export async function setCachedSearch(
+export async function getCachedSearch<T>(
   query: string,
   country: string,
-  items: MLProduct[],
-  platform: 'mercadolibre' | 'tiktok' = 'mercadolibre'
+  platform: Platform
+): Promise<T[] | null> {
+  const saved = await getSavedSearch<T>(query, country, platform)
+  if (!saved) return null
+  const ageMs = Date.now() - new Date(saved.scraped_at).getTime()
+  return ageMs < CACHE_TTL_HOURS * 60 * 60 * 1000 ? saved.items : null
+}
+
+export async function setCachedSearch<T>(
+  query: string,
+  country: string,
+  items: T[],
+  platform: Platform
 ): Promise<void> {
   const now = new Date()
-  const expires = new Date(now.getTime() + CACHE_TTL_HOURS * 60 * 60 * 1000)
-
-  await supabase.from('search_cache').upsert({
-    query: query.toLowerCase().trim(),
+  const { error } = await supabaseAdmin.from('search_cache').upsert({
+    query: normalize(query),
     country,
     platform,
     items,
     result_count: items.length,
     scraped_at: now.toISOString(),
-    expires_at: expires.toISOString(),
-  }, {
-    onConflict: 'query,country,platform',
-  })
+    expires_at: new Date(now.getTime() + CACHE_TTL_HOURS * 60 * 60 * 1000).toISOString(),
+  }, { onConflict: 'query,country,platform' })
+  if (error) console.error('No se pudo guardar la caché:', error.message)
 }
 
 // SQL para crear la tabla en Supabase:

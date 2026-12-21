@@ -13,7 +13,8 @@ export function authErrorMessage(message: string): string {
   if (m.includes('already registered')) return 'Ese email ya tiene cuenta. Inicia sesión.'
   if (m.includes('password should be')) return 'La contraseña debe tener al menos 9 caracteres'
   if (m.includes('email not confirmed')) return 'Confirma tu email antes de entrar (revisa tu bandeja y spam)'
-  if (m.includes('rate limit')) return 'Demasiados intentos. Espera un minuto y vuelve a probar.'
+  if (m.includes('rate limit') || m.includes('for security purposes')) return 'Demasiados intentos. Espera un minuto y vuelve a probar.'
   if (m.includes('invalid') && m.includes('email')) return 'Ese email no es válido'
-  return message
+  console.error('Auth error:', message)
+  return 'No se pudo completar. Intenta de nuevo en unos minutos.'
 }

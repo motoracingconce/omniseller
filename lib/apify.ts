@@ -1,3 +1,5 @@
+import { abortRun } from '@/lib/apify-run'
+
 const APIFY_TOKEN = process.env.APIFY_API_TOKEN!
 const ACTOR_ID = process.env.APIFY_ACTOR_ID || 'karamelo~mercadolibre-scraper-espanol-castellano'
 const BASE_URL = 'https://api.apify.com/v2'
@@ -56,7 +58,7 @@ export async function startSearch(params: SearchParams): Promise<string> {
   return data.data.id as string
 }
 
-export async function getRunStatus(runId: string): Promise<'RUNNING' | 'SUCCEEDED' | 'FAILED'> {
+export async function getRunStatus(runId: string): Promise<string> {
   const res = await fetch(`${BASE_URL}/actor-runs/${runId}`, {
     headers: { Authorization: `Bearer ${APIFY_TOKEN}` },
   })
@@ -69,7 +71,7 @@ export async function getRunResults(runId: string): Promise<MLProduct[]> {
     headers: { Authorization: `Bearer ${APIFY_TOKEN}` },
   })
 
-  if (!res.ok) return []
+  if (!res.ok) throw new Error(`Apify no entregó los resultados (${res.status})`)
 
   const raw: Record<string, unknown>[] = await res.json()
 
@@ -98,8 +100,9 @@ export async function runSearchAndWait(params: SearchParams, timeoutMs = 120_000
     await new Promise(r => setTimeout(r, 3000))
     const status = await getRunStatus(runId)
     if (status === 'SUCCEEDED') return getRunResults(runId)
-    if (status === 'FAILED') throw new Error('El scraper de Apify falló')
+    if (status !== 'RUNNING' && status !== 'READY') throw new Error('El scraper de Apify falló')
   }
 
+  await abortRun(runId)
   throw new Error('Timeout esperando resultados de Apify')
 }

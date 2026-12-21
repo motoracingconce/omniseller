@@ -2,6 +2,7 @@
 import { useState, useMemo } from 'react'
 import { ExternalLink, Heart, MessageCircle, Share2, Eye, Users, Music, Download, ArrowUpDown } from 'lucide-react'
 import type { TikTokVideo } from '@/lib/tiktok'
+import { csvCell, safeUrl } from '@/lib/safe-output'
 
 interface Props {
   items: TikTokVideo[]
@@ -66,7 +67,7 @@ export default function TikTokResults({ items, query }: Props) {
       v.views, v.likes, v.comments, v.shares,
       v.musicName ?? '', v.hashtags.join(' '), v.url,
     ])
-    const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+    const csv = [headers, ...rows].map(r => r.map(csvCell).join(',')).join('\n')
     const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -175,7 +176,7 @@ export default function TikTokResults({ items, query }: Props) {
 
               {/* Link */}
               {video.url && (
-                <a href={video.url} target="_blank" rel="noopener noreferrer"
+                <a href={safeUrl(video.url)} target="_blank" rel="noopener noreferrer"
                   className="mt-3 flex items-center justify-center gap-1 text-xs text-pink-400 hover:text-pink-600 transition-colors">
                   <ExternalLink className="w-3 h-3" /> Ver en TikTok
                 </a>
@@ -214,7 +215,7 @@ export default function TikTokResults({ items, query }: Props) {
                     <td className="px-4 py-3 text-right text-green-400">{fmt(v.shares)}</td>
                     <td className="px-4 py-3 text-right text-slate-500">{fmt(v.authorFollowers)}</td>
                     <td className="px-4 py-3 text-center">
-                      <a href={v.url} target="_blank" rel="noopener noreferrer"
+                      <a href={safeUrl(v.url)} target="_blank" rel="noopener noreferrer"
                         className="text-pink-400 hover:text-pink-600 transition-colors">
                         <ExternalLink className="w-4 h-4 mx-auto" />
                       </a>

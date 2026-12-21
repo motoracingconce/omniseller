@@ -1,12 +1,22 @@
 'use client'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Menu, X } from 'lucide-react'
 import AffiliateBanner from '@/components/AffiliateBanner'
 import TikTokIcon from '@/components/TikTokIcon'
+import { supabase } from '@/lib/supabase'
 
 export default function Navbar() {
   const [open, setOpen] = useState(false)
+  const [signedIn, setSignedIn] = useState(false)
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session), () => {})
+  }, [])
+
+  const cta = signedIn
+    ? { href: '/dashboard', label: 'Ir a mi panel' }
+    : { href: '/auth/register', label: 'Probar gratis' }
 
   return (
     <nav className="fixed top-0 w-full bg-white/90 backdrop-blur-sm border-b border-slate-100 z-50">
@@ -27,11 +37,13 @@ export default function Navbar() {
             <Link href="#pricing" className="text-slate-600 hover:text-brand-600 text-sm font-medium transition-colors">
               Precios
             </Link>
-            <Link href="/auth/login" className="text-slate-600 hover:text-brand-600 text-sm font-medium transition-colors">
-              Iniciar sesión
-            </Link>
-            <Link href="/auth/register" className="bg-brand-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-brand-700 transition-colors">
-              Probar gratis
+            {!signedIn && (
+              <Link href="/auth/login" className="text-slate-600 hover:text-brand-600 text-sm font-medium transition-colors">
+                Iniciar sesión
+              </Link>
+            )}
+            <Link href={cta.href} className="bg-brand-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-brand-700 transition-colors">
+              {cta.label}
             </Link>
           </div>
 
@@ -45,9 +57,11 @@ export default function Navbar() {
             <Link href="#tiktok" className="text-slate-900 font-semibold text-sm" onClick={() => setOpen(false)}>TikTok</Link>
             <Link href="#features" className="text-slate-600 text-sm" onClick={() => setOpen(false)}>Qué incluye</Link>
             <Link href="#pricing" className="text-slate-600 text-sm" onClick={() => setOpen(false)}>Precios</Link>
-            <Link href="/auth/login" className="text-slate-600 text-sm" onClick={() => setOpen(false)}>Iniciar sesión</Link>
-            <Link href="/auth/register" className="bg-brand-600 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center" onClick={() => setOpen(false)}>
-              Probar gratis
+            {!signedIn && (
+              <Link href="/auth/login" className="text-slate-600 text-sm" onClick={() => setOpen(false)}>Iniciar sesión</Link>
+            )}
+            <Link href={cta.href} className="bg-brand-600 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center" onClick={() => setOpen(false)}>
+              {cta.label}
             </Link>
           </div>
         )}

@@ -2,17 +2,24 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Search, Loader2, BarChart3, TrendingUp, Star, ChevronRight, LogOut, Crown } from 'lucide-react'
+import { ArrowLeft, Search, Loader2, ChevronRight, LogOut } from 'lucide-react'
 import { COUNTRIES } from '@/lib/countries'
 import type { MLProduct } from '@/lib/apify'
 import type { TikTokVideo } from '@/lib/tiktok'
 import ResultsTable from '@/components/ResultsTable'
 import TikTokResults from '@/components/TikTokResults'
 import AffiliateBanner from '@/components/AffiliateBanner'
+import DashboardStats from '@/components/DashboardStats'
+import SearchHistory from '@/components/SearchHistory'
 import TikTokIcon from '@/components/TikTokIcon'
+import type { HistoryEntry } from '@/lib/history'
+import { apiGet, SessionExpiredError, type AccountData } from '@/lib/profile'
+import { getActiveSession } from '@/lib/session'
 import { supabase } from '@/lib/supabase'
 
 type Platform = 'mercadolibre' | 'tiktok'
+
+const LIMIT_REACHED = '__limite__'
 
 const VIRAL_CATEGORIES: { label: string; emoji: string; query: string }[] = [
   { label: 'Belleza y skincare', emoji: '💄', query: 'skincare coreano' },
@@ -36,117 +43,132 @@ export default function DashboardPage() {
   const [ttResults, setTtResults] = useState<TikTokVideo[] | null>(null)
   const [lastQuery, setLastQuery] = useState('')
   const [lastCountry, setLastCountry] = useState('CL')
-  const [fromCache, setFromCache] = useState(false)
-  const [searchesUsed, setSearchesUsed] = useState(0)
-  const [searchesLimit, setSearchesLimit] = useState(3)
-  const [accessToken, setAccessToken] = useState<string | null>(null)
-  const [trialDaysLeft, setTrialDaysLeft] = useState<number>(7)
-  const [authChecked, setAuthChecked] = useState(false)
+  const [savedNote, setSavedNote] = useState('')
+  const [account, setAccount] = useState<AccountData | null>(null)
+  const [accountError, setAccountError] = useState('')
+  const [openingId, setOpeningId] = useState<string | null>(null)
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) {
-        router.replace('/auth/register')
-        return
+    let active = true
+    const linkFailed = window.location.hash.includes('error=')
+
+    const load = async () => {
+      try {
+        const session = await getActiveSession()
+        if (!active) return
+        if (!session) {
+          router.replace(linkFailed ? '/auth/login?aviso=enlace' : '/auth/login')
+          return
+        }
+        setUserEmail(session.user.email ?? null)
+        const loaded = await apiGet<AccountData>('/api/me', session.access_token)
+        if (active) setAccount(loaded)
+      } catch (err) {
+        if (!active) return
+        if (err instanceof SessionExpiredError) {
+          await supabase.auth.signOut({ scope: 'local' })
+          router.replace('/auth/login')
+          return
+        }
+        setAccountError(err instanceof Error ? err.message : 'No pudimos cargar tu cuenta.')
       }
-      setAuthChecked(true)
-      setUserEmail(data.session?.user?.email ?? null)
-      setAccessToken(data.session?.access_token ?? null)
-      if (data.session?.user?.created_at) {
-        const trialEnd = new Date(data.session.user.created_at)
-        trialEnd.setDate(trialEnd.getDate() + 7)
-        const days = Math.max(0, Math.ceil((trialEnd.getTime() - Date.now()) / 86400000))
-        setTrialDaysLeft(days)
-      }
-    })
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_, session) => {
-      setUserEmail(session?.user?.email ?? null)
-      setAccessToken(session?.access_token ?? null)
-      if (session?.user?.created_at) {
-        const trialEnd = new Date(session.user.created_at)
-        trialEnd.setDate(trialEnd.getDate() + 7)
-        const days = Math.max(0, Math.ceil((trialEnd.getTime() - Date.now()) / 86400000))
-        setTrialDaysLeft(days)
-      }
-    })
-    return () => subscription.unsubscribe()
+    }
+
+    load()
+    return () => { active = false }
   }, [router])
+
+  /** Pide el token al momento de usarlo: supabase-js lo renueva si venció. */
+  async function getToken(): Promise<string> {
+    const session = await getActiveSession()
+    if (!session) throw new SessionExpiredError('Tu sesión venció')
+    return session.access_token
+  }
+
+  function showError(err: unknown) {
+    if (err instanceof SessionExpiredError) {
+      router.replace('/auth/login')
+      return
+    }
+    setError(err instanceof Error ? err.message : 'Error al buscar')
+  }
+
+  function showResults(p: Platform, items: unknown[], q: string, c: string) {
+    setMlResults(p === 'mercadolibre' ? items as MLProduct[] : null)
+    setTtResults(p === 'tiktok' ? items as TikTokVideo[] : null)
+    setLastQuery(q)
+    setLastCountry(c)
+  }
+
+  function clearResults() {
+    setMlResults(null)
+    setTtResults(null)
+    setSavedNote('')
+    setError('')
+  }
+
+  async function openHistory(entry: HistoryEntry) {
+    setError('')
+    setOpeningId(entry.id)
+    try {
+      const saved = await apiGet<{ items: unknown[]; scraped_at: string }>(`/api/history/${entry.id}`, await getToken())
+      setPlatform(entry.platform)
+      setQuery(entry.query)
+      if (entry.platform === 'mercadolibre') setCountry(entry.country)
+      showResults(entry.platform, saved.items, entry.query, entry.country)
+      setSavedNote(`Resultados guardados el ${new Date(saved.scraped_at).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' })}`)
+    } catch (err) {
+      showError(err)
+    } finally {
+      setOpeningId(null)
+    }
+  }
 
   async function handleSignOut() {
     await supabase.auth.signOut()
     router.push('/auth/login')
   }
 
-  async function handleSearch(e: React.FormEvent | null, overrideQuery?: string, overridePlatform?: Platform, overrideCountry?: string) {
+  async function handleSearch(e: React.FormEvent | null, overrideQuery?: string) {
     if (e) e.preventDefault()
-    const q = overrideQuery ?? query
-    const p = overridePlatform ?? platform
-    const c = overrideCountry ?? country
-    if (!q.trim()) return
+    const q = (overrideQuery ?? query).trim()
+    if (!q || loading) return
 
     setError('')
     setLoading(true)
-    setLastQuery(q.trim())
-    setLastCountry(c)
-
-    if (!accessToken) {
-      router.replace('/auth/register')
-      return
-    }
-
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    }
+    const isMl = platform === 'mercadolibre'
 
     try {
-      if (p === 'mercadolibre') {
-        const res = await fetch('/api/search', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ query: q.trim(), country: c, maxItems }),
-        })
-        const data = await res.json()
-        if (res.status === 401) { router.replace('/auth/register'); return }
-        if (res.status === 403 && data.error === 'límite_alcanzado') {
-          setSearchesUsed(data.searches_used)
-          setSearchesLimit(data.searches_limit)
-          throw new Error('__limite__')
-        }
-        if (!res.ok) throw new Error(data.error || 'Error al buscar')
-        setMlResults(data.items)
-        setTtResults(null)
-        setFromCache(data.fromCache ?? false)
-        setSearchesUsed(data.searches_used)
-        setSearchesLimit(data.searches_limit)
-      } else {
-        const res = await fetch('/api/search/tiktok', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ query: q.trim(), maxItems: 30 }),
-        })
-        const data = await res.json()
-        if (res.status === 401) { router.replace('/auth/register'); return }
-        if (res.status === 403 && data.error === 'límite_alcanzado') {
-          setSearchesUsed(data.searches_used)
-          setSearchesLimit(data.searches_limit)
-          throw new Error('__limite__')
-        }
-        if (!res.ok) throw new Error(data.error || 'Error al buscar en TikTok')
-        setTtResults(data.items)
-        setMlResults(null)
-        setFromCache(data.fromCache ?? false)
-        setSearchesUsed(data.searches_used)
-        setSearchesLimit(data.searches_limit)
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Error al buscar'
-      if (msg === '__limite__') {
-        setError('__limite__')
-        setLoading(false)
+      const token = await getToken()
+      const res = await fetch(isMl ? '/api/search' : '/api/search/tiktok', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(isMl ? { query: q, country, maxItems } : { query: q, maxItems: 30 }),
+      })
+      if (res.status === 401) throw new SessionExpiredError('Tu sesión venció')
+
+      // Si el servidor corta por tiempo, la respuesta puede no venir en JSON.
+      const data = await res.json().catch(() => null)
+      const usage = typeof data?.searches_used === 'number'
+        ? { searches_used: data.searches_used as number, searches_limit: data.searches_limit as number }
+        : null
+      if (usage) setAccount(prev => prev && { ...prev, ...usage })
+      if (res.status === 403 && data?.error === 'límite_alcanzado') {
+        setError(LIMIT_REACHED)
         return
       }
-      setError(msg)
+      if (res.status === 403 && data?.error === 'prueba_terminada') {
+        setError('Tu prueba gratis terminó. Puedes seguir viendo tus búsquedas guardadas.')
+        return
+      }
+      if (!res.ok || !data) throw new Error(data?.error ?? 'La búsqueda tardó demasiado. Intenta de nuevo.')
+
+      showResults(platform, data.items, q, country)
+      setSavedNote(data.fromCache ? 'Resultados de las últimas 12 horas. No se descontó una búsqueda.' : '')
+      // El historial es un extra: si no se actualiza, los resultados igual se muestran.
+      apiGet<AccountData>('/api/me', token).then(setAccount, () => {})
+    } catch (err) {
+      showError(err)
     } finally {
       setLoading(false)
     }
@@ -154,10 +176,20 @@ export default function DashboardPage() {
 
   const hasResults = mlResults !== null || ttResults !== null
 
-  if (!authChecked) {
+  if (!account) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <Loader2 className="w-6 h-6 animate-spin text-brand-600" />
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-4 px-4 text-center">
+        {accountError ? (
+          <>
+            <p className="text-sm text-slate-600">{accountError}</p>
+            <button onClick={() => window.location.reload()}
+              className="bg-brand-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-brand-700">
+              Reintentar
+            </button>
+          </>
+        ) : (
+          <Loader2 className="w-6 h-6 animate-spin text-brand-600" aria-label="Cargando" />
+        )}
       </div>
     )
   }
@@ -171,28 +203,14 @@ export default function DashboardPage() {
             <span className="text-brand-600">Omni</span><span className="text-slate-800">Seller</span>
           </Link>
           <div className="flex items-center gap-3">
-            {userEmail ? (
-                <>
-                <Link href="/account"
-                  className="hidden sm:inline-block text-xs text-slate-400 truncate max-w-[160px] hover:text-brand-600 transition-colors">
-                  {userEmail}
-                </Link>
-                <button onClick={handleSignOut}
-                  className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 border border-slate-200 px-3 py-1.5 rounded-lg transition-colors">
-                  <LogOut className="w-3.5 h-3.5" /> Salir
-                </button>
-              </>
-            ) : (
-              <>
-                <Link href="/pricing" className="hidden sm:flex items-center gap-1.5 text-sm text-slate-500 hover:text-brand-600 transition-colors">
-                  <Crown className="w-3.5 h-3.5" />
-                  Ver planes
-                </Link>
-                <Link href="/auth/register" className="bg-brand-600 text-white px-4 py-1.5 rounded-lg text-sm font-semibold hover:bg-brand-700">
-                  Registrarse gratis
-                </Link>
-              </>
-            )}
+            <span className="hidden sm:inline-block text-xs text-slate-400 truncate max-w-[200px]">{userEmail}</span>
+            <Link href="/account" className="text-sm text-slate-600 hover:text-brand-600 font-medium transition-colors">
+              Mi cuenta
+            </Link>
+            <button onClick={handleSignOut}
+              className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 border border-slate-200 px-3 py-1.5 rounded-lg transition-colors">
+              <LogOut className="w-3.5 h-3.5" /> Salir
+            </button>
           </div>
         </div>
       </header>
@@ -289,16 +307,16 @@ export default function DashboardPage() {
               </p>
             )}
 
-            {error && error !== '__limite__' && (
+            {error && error !== LIMIT_REACHED && (
               <div className="mt-3 text-sm text-red-600 bg-red-50 px-4 py-2 rounded-lg border border-red-100">
                 {error}
               </div>
             )}
-            {error === '__limite__' && (
+            {error === LIMIT_REACHED && (
               <div className="mt-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
                 <div className="flex-1">
-                  <p className="text-sm font-semibold text-amber-800">Alcanzaste el límite de tu plan gratuito</p>
-                  <p className="text-xs text-amber-600 mt-0.5">Usaste {searchesUsed} de {searchesLimit} búsquedas. Mejora tu plan para buscar sin límites.</p>
+                  <p className="text-sm font-semibold text-amber-800">Alcanzaste el límite de búsquedas de tu plan</p>
+                  <p className="text-xs text-amber-600 mt-0.5">Usaste {account.searches_used} de {account.searches_limit} búsquedas. Puedes seguir viendo tus búsquedas guardadas.</p>
                 </div>
                 <Link href="/pricing" className="text-sm font-bold bg-amber-500 text-white px-4 py-2 rounded-lg hover:bg-amber-600 transition-colors whitespace-nowrap">
                   Ver planes →
@@ -311,13 +329,24 @@ export default function DashboardPage() {
         {/* Results */}
         {hasResults && (
           <div className="bg-white rounded-2xl border border-slate-200 p-6 mb-8 shadow-sm">
-            {fromCache && (
-              <div className="flex items-center gap-2 text-xs text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-100 mb-4 w-fit">
-                ⚡ Resultado desde caché — sin costo Apify
-              </div>
+            <div className="flex flex-wrap items-center gap-3 mb-4">
+              <button onClick={clearResults}
+                className="flex items-center gap-1.5 text-sm text-slate-600 hover:text-brand-600 font-medium transition-colors">
+                <ArrowLeft className="w-4 h-4" /> Volver al panel
+              </button>
+              {savedNote && (
+                <span className="text-xs text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-100">
+                  {savedNote}
+                </span>
+              )}
+            </div>
+            {mlResults && mlResults.length > 0 && <ResultsTable items={mlResults} query={lastQuery} country={lastCountry} />}
+            {ttResults && ttResults.length > 0 && <TikTokResults items={ttResults} query={lastQuery} />}
+            {(mlResults ?? ttResults)?.length === 0 && (
+              <p className="py-8 text-center text-sm text-slate-500">
+                No encontramos resultados para “{lastQuery}”. Prueba con otras palabras.
+              </p>
             )}
-            {mlResults && <ResultsTable items={mlResults} query={lastQuery} country={lastCountry} />}
-            {ttResults && <TikTokResults items={ttResults} query={lastQuery} />}
           </div>
         )}
 
@@ -331,12 +360,12 @@ export default function DashboardPage() {
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {VIRAL_CATEGORIES.map(cat => (
-                  <button key={cat.label}
+                  <button key={cat.label} disabled={loading}
                     onClick={() => {
                       setQuery(cat.query)
                       handleSearch(null, cat.query)
                     }}
-                    className={`flex items-center gap-2 bg-white border rounded-xl px-4 py-3 text-sm font-medium text-slate-700 transition-all text-left group ${
+                    className={`flex items-center gap-2 bg-white border rounded-xl px-4 py-3 text-sm font-medium text-slate-700 transition-all text-left group disabled:opacity-60 ${
                       platform === 'tiktok'
                         ? 'border-slate-200 hover:border-slate-800 hover:text-black'
                         : 'border-slate-200 hover:border-brand-300 hover:text-brand-700'
@@ -349,54 +378,14 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Stats cards */}
-            <div className="grid sm:grid-cols-3 gap-4">
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-10 h-10 bg-brand-50 rounded-xl flex items-center justify-center">
-                    <BarChart3 className="w-5 h-5 text-brand-600" />
-                  </div>
-                  <span className="font-semibold text-slate-700 text-sm">Búsquedas realizadas</span>
-                </div>
-                <p className="text-3xl font-extrabold text-slate-900">{searchesUsed} / {searchesLimit}</p>
-                <p className="text-slate-400 text-xs mt-1">{userEmail ? 'en tu plan actual' : 'en tu periodo de prueba'}</p>
-              </div>
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-10 h-10 bg-green-50 rounded-xl flex items-center justify-center">
-                    <TrendingUp className="w-5 h-5 text-green-600" />
-                  </div>
-                  <span className="font-semibold text-slate-700 text-sm">Plataformas activas</span>
-                </div>
-                <p className="text-3xl font-extrabold text-slate-900">🛒 + 🎵</p>
-                <p className="text-slate-400 text-xs mt-1">MercadoLibre y TikTok</p>
-              </div>
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-10 h-10 bg-amber-50 rounded-xl flex items-center justify-center">
-                    <Star className="w-5 h-5 text-amber-600" />
-                  </div>
-                  <span className="font-semibold text-slate-700 text-sm">
-                    {userEmail ? 'Días de trial' : 'Tu plan'}
-                  </span>
-                </div>
-                {userEmail ? (
-                  <>
-                    <p className="text-3xl font-extrabold text-slate-900">{trialDaysLeft} días</p>
-                    <p className="text-slate-400 text-xs mt-1">
-                      {trialDaysLeft > 0 ? 'Prueba gratuita activa' : 'Trial vencido — mejora tu plan'}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-3xl font-extrabold text-slate-900">Gratis</p>
-                    <p className="text-slate-400 text-xs mt-1">
-                      <Link href="/auth/register" className="text-brand-600 font-semibold hover:underline">Regístrate</Link> para 7 días + 3 búsquedas
-                    </p>
-                  </>
-                )}
-              </div>
-            </div>
+            <SearchHistory
+              entries={account.history}
+              openingId={openingId}
+              disabled={loading || openingId !== null}
+              onOpen={openHistory}
+            />
+
+            <DashboardStats account={account} />
           </>
         )}
       </main>
